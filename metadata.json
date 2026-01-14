@@ -1,0 +1,7 @@
+{
+  "name": "Azizbek Mavlonov AI",
+  "description": "A production-ready AI chat platform with real-time analytics, conversation history, and user authentication.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
