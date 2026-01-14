@@ -9,34 +9,21 @@ export interface User {
 
 export interface Message {
   id: string;
-  senderId: string; // 'ai' or userId
-  senderName: string;
-  senderAvatar: string;
+  role: 'user' | 'assistant';
   content: string;
   timestamp: number;
-  role: 'user' | 'assistant';
 }
 
-export interface Conversation {
-  id: string;
-  userId: string;
-  title: string;
-  messages: Message[];
-  updatedAt: number;
-}
-
-export interface VisitLog {
-  id: string;
-  path: string;
-  userId?: string;
-  timestamp: number;
-}
-
-export interface AnalyticsStats {
+export interface AnalyticsData {
   totalVisits: number;
-  activeUsers: number;
-  uniqueUsers: number;
-  totalConversations: number;
+  uniqueUserIds: string[];
   totalMessages: number;
-  avgResponseTime: number;
+  responseTimes: number[];
+  sessionsCount: number;
+}
+
+export enum Page {
+  LOGIN = 'login',
+  CHAT = 'chat',
+  DASHBOARD = 'dashboard'
 }

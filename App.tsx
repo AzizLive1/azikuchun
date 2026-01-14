@@ -1,128 +1,101 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { db } from './db';
-import { User } from './types';
-import LoginPage from './pages/LoginPage';
-import ChatPage from './pages/ChatPage';
-import HistoryPage from './pages/HistoryPage';
-import DashboardPage from './pages/DashboardPage';
+import React, { useState, useEffect } from 'react';
+import { Page, User } from './types';
+import { storageService } from './services/storageService';
+import LoginView from './components/LoginView';
+import ChatView from './components/ChatView';
+import DashboardView from './components/DashboardView';
 import Sidebar from './components/Sidebar';
-import BottomNav from './components/BottomNav';
-
-type View = 'chat' | 'history' | 'dashboard' | 'login';
+import { AnimatePresence, motion } from 'framer-motion';
 
 const App: React.FC = () => {
+  const [currentPage, setCurrentPage] = useState<Page>(Page.LOGIN);
   const [user, setUser] = useState<User | null>(null);
-  const [currentView, setCurrentView] = useState<View>('login');
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
+  // Initialize Auth
   useEffect(() => {
-    const savedUser = db.getUser();
+    const savedUser = storageService.getUser();
     if (savedUser) {
       setUser(savedUser);
-      setCurrentView('chat');
-    } else {
-      setCurrentView('login');
+      setCurrentPage(Page.CHAT);
     }
-    
-    // Log initial visit
-    db.logVisit(window.location.hash || '/', savedUser?.id);
   }, []);
 
   const handleLogin = (newUser: User) => {
-    db.setUser(newUser);
     setUser(newUser);
-    db.logVisit('/chat', newUser.id);
-    setCurrentView('chat');
+    storageService.saveUser(newUser);
+    storageService.trackSession();
+    setCurrentPage(Page.CHAT);
   };
 
   const handleLogout = () => {
-    db.clearUser();
+    storageService.clearSession();
     setUser(null);
-    setCurrentView('login');
+    setCurrentPage(Page.LOGIN);
   };
 
-  const navigateTo = (view: View, conversationId: string | null = null) => {
-    setCurrentView(view);
-    setSelectedConversationId(conversationId);
-    db.logVisit(`/${view}`, user?.id);
-    // Close sidebar on mobile after navigation
-    if (window.innerWidth < 768) {
-      setIsSidebarOpen(false);
+  if (!user && currentPage !== Page.LOGIN) {
+    setCurrentPage(Page.LOGIN);
+  }
+
+  const renderContent = () => {
+    switch (currentPage) {
+      case Page.LOGIN:
+        return <LoginView onLogin={handleLogin} />;
+      case Page.CHAT:
+        return <ChatView user={user!} />;
+      case Page.DASHBOARD:
+        return <DashboardView />;
+      default:
+        return <LoginView onLogin={handleLogin} />;
     }
   };
 
-  if (currentView === 'login' || !user) {
-    return <LoginPage onLogin={handleLogin} />;
-  }
-
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden">
-      {/* Desktop Sidebar */}
-      <div className="hidden md:block">
+    <div className="flex h-screen w-full bg-slate-50 text-slate-900 overflow-hidden">
+      {user && currentPage !== Page.LOGIN && (
         <Sidebar 
           user={user} 
-          currentView={currentView} 
-          onNavigate={navigateTo} 
+          currentPage={currentPage} 
+          onPageChange={setCurrentPage} 
           onLogout={handleLogout}
+          isOpen={isSidebarOpen}
+          setIsOpen={setIsSidebarOpen}
         />
-      </div>
-
-      {/* Main Content Area */}
-      <main className="flex-1 flex flex-col relative overflow-hidden h-full">
+      )}
+      
+      <main className="flex-1 relative flex flex-col h-full overflow-hidden">
         {/* Mobile Header */}
-        <header className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-gray-200">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-xs">AM</div>
-            <h1 className="text-sm font-bold text-gray-800">Azizbek Mavlonov</h1>
-          </div>
-          <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-1">
-            <img src={user.avatarUrl} alt="Avatar" className="w-8 h-8 rounded-full border border-gray-200 shadow-sm" />
-          </button>
-        </header>
-
-        {/* Dynamic Page Rendering */}
-        <div className="flex-1 overflow-hidden">
-          {currentView === 'chat' && (
-            <ChatPage 
-              user={user} 
-              conversationId={selectedConversationId} 
-              onConversationCreated={(id) => setSelectedConversationId(id)}
-            />
-          )}
-          {currentView === 'history' && (
-            <HistoryPage 
-              user={user} 
-              onSelectConversation={(id) => navigateTo('chat', id)}
-            />
-          )}
-          {currentView === 'dashboard' && <DashboardPage />}
-        </div>
-
-        {/* Mobile Sidebar Overlay */}
-        {isSidebarOpen && (
-          <div 
-            className="md:hidden fixed inset-0 z-50 bg-black bg-opacity-50"
-            onClick={() => setIsSidebarOpen(false)}
-          >
-            <div 
-              className="absolute right-0 top-0 h-full w-64 bg-white shadow-xl"
-              onClick={e => e.stopPropagation()}
+        {user && (
+          <header className="lg:hidden h-14 bg-white border-b flex items-center justify-between px-4 sticky top-0 z-30">
+            <button 
+              onClick={() => setIsSidebarOpen(true)}
+              className="p-2 -ml-2 text-slate-600"
             >
-              <Sidebar 
-                user={user} 
-                currentView={currentView} 
-                onNavigate={navigateTo} 
-                onLogout={handleLogout}
-                isMobile
-              />
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16m-7 6h7" />
+              </svg>
+            </button>
+            <span className="font-bold text-slate-800">Azizbek Mavlonov</span>
+            <div className="w-8 h-8 rounded-full overflow-hidden border">
+              <img src={user.avatarUrl} alt="User" className="w-full h-full object-cover" />
             </div>
-          </div>
+          </header>
         )}
 
-        {/* Mobile Bottom Nav */}
-        <BottomNav currentView={currentView} onNavigate={navigateTo} />
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentPage}
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 h-full overflow-hidden"
+          >
+            {renderContent()}
+          </motion.div>
+        </AnimatePresence>
       </main>
     </div>
   );
